@@ -13,6 +13,7 @@ import {
   MSG_DISABLE_LOOK_FOR_WATERMARK,
   MSG_ENABLE_LOOK_FOR_WATERMARK,
   MSG_GET_VERIFY_TRUST_SETTING,
+  MSG_GET_DIGIMARC_RESIZE_SETTING,
   WHITELISTED_WM_AUTO_URLS,
 } from '../config.js';
 
@@ -155,6 +156,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === MSG_GET_VERIFY_TRUST_SETTING) {
     chrome.storage.local.get({ verifyTrust: true }, (result) => {
       sendResponse({ verifyTrust: result.verifyTrust });
+    });
+    return true;
+  }
+
+  if (message?.type === MSG_GET_DIGIMARC_RESIZE_SETTING) {
+    chrome.storage.local.get({ resizeDigimarcImages: false }, (result) => {
+      if (chrome.runtime.lastError) {
+        sendResponse({ error: chrome.runtime.lastError.message });
+      } else {
+        sendResponse({ resizeDigimarcImages: result.resizeDigimarcImages });
+      }
     });
     return true;
   }

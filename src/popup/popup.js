@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   const watermarkToggle = document.getElementById('toggle-wm');
   const verifyTrustToggle = document.getElementById('toggle-verify-trust');
   const jsonManifestViewToggle = document.getElementById('toggle-json-manifest-view');
+  const resizeDigimarcImagesToggle = document.getElementById('toggle-resize-digimarc-images');
   const tab = {};
 
   // Set the version number from the manifest
@@ -32,12 +33,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     lookForWatermark: false,
     verifyTrust: true,
     enableJsonManifestView: false,
+    resizeDigimarcImages: false,
   }, (result) => {
     automaticToggle.checked = result.activated;
     watermarkToggle.checked = result.lookForWatermark;
     // Toggle semantics: checked means signer trust verification is disabled.
     verifyTrustToggle.checked = !result.verifyTrust;
     jsonManifestViewToggle.checked = result.enableJsonManifestView;
+    resizeDigimarcImagesToggle.checked = result.resizeDigimarcImages;
   });
 
   // Listen for changes in the local storage
@@ -54,6 +57,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
       if (changes.enableJsonManifestView) {
         jsonManifestViewToggle.checked = changes.enableJsonManifestView.newValue;
+      }
+      if (changes.resizeDigimarcImages) {
+        resizeDigimarcImagesToggle.checked = changes.resizeDigimarcImages.newValue;
       }
     }
   });
@@ -122,6 +128,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   jsonManifestViewToggle.addEventListener('change', async () => {
     chrome.storage.local.set({ enableJsonManifestView: jsonManifestViewToggle.checked });
+  });
+
+  resizeDigimarcImagesToggle.addEventListener('change', async () => {
+    chrome.storage.local.set({ resizeDigimarcImages: resizeDigimarcImagesToggle.checked });
   });
 });
 

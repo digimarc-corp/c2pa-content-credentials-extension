@@ -23,6 +23,7 @@ export const MSG_ENABLE_RIGHT_CLICK = 'enable-right-click';
 export const MSG_DISABLE_LOOK_FOR_WATERMARK = 'disable-look-for-watermark';
 export const MSG_ENABLE_LOOK_FOR_WATERMARK = 'enable-look-for-watermark';
 export const MSG_GET_VERIFY_TRUST_SETTING = 'get-verify-trust-setting';
+export const MSG_GET_DIGIMARC_RESIZE_SETTING = 'get-digimarc-resize-setting';
 export const MSG_VERIFY_TRUST_UPDATED = 'verify-trust-updated';
 
 export const EVENT_TYPE_C2PA_MANIFEST = 'c2pa-manifest';

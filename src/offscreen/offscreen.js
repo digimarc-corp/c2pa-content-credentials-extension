@@ -12,6 +12,7 @@ import {
   API_SBR_DIGIMARC_RESIZE_PARAM,
   API_SBR_ADOBE_RESIZE_PARAM,
   MSG_GET_VERIFY_TRUST_SETTING,
+  MSG_GET_DIGIMARC_RESIZE_SETTING,
   MSG_VERIFY_TRUST_UPDATED,
   C2PA_TRUST_ANCHORS_LOCAL_PATH,
   C2PA_ALLOWED_LIST_LOCAL_PATH,
@@ -25,6 +26,9 @@ import {
 import Logger from '../lib/logger.js';
 import TimelineLogger from '../lib/timeline.js';
 import { fetchManifestFromSBR } from '../lib/manifestUtils.js';
+import {
+  dataUrlToOriginalFile, OriginalMediaUnavailableError, prepareDigimarcUpload,
+} from '../lib/sbrUpload.js';
 
 let c2pa;
 let c2paIsLoading = false;
@@ -859,32 +863,9 @@ const getManifestFromWatermark = async (file, contentType, timelineName = null) 
   };
 };
 
-const dataUrlToFile = async (dataUrl, filename) => {
-  Logger.debug('Converting data URL to file', { filename });
-  const arr = dataUrl.split(',');
-  const mime = arr[0].match(/:(.*?);/)[1];
-  const bstr = atob(arr[1]);
-  const n = bstr.length;
-  const u8arr = new Uint8Array(n);
-
-  for (let i = n - 1; i >= 0; i -= 1) {
-    u8arr[i] = bstr.charCodeAt(i);
-  }
-
-  const blob = new Blob([u8arr], { type: mime });
-  let fileBlob = blob;
-
-  if (mime.startsWith('image/')) {
-    const resizedImageBlob = await resizeImageBlob(blob, API_SBR_DIGIMARC_RESIZE_PARAM);
-    Logger.info('Resized image blob (718)', { from: blob.size, to: resizedImageBlob.size });
-    fileBlob = resizedImageBlob;
-  } else {
-    Logger.info('Skipping image resize for non-image media', { mime, size: blob.size });
-  }
-
-  const file = new File([fileBlob], filename, { type: mime });
-
-  Logger.info('Data URL converted to file successfully', { filename });
+const dataUrlToFile = (dataUrl, filename) => {
+  const file = dataUrlToOriginalFile(dataUrl, filename);
+  Logger.info('Data URL converted to original-bytes file', { filename, type: file.type, size: file.size });
   return file;
 };
 
@@ -1058,23 +1039,49 @@ const handleC2PAManifestMessage = async (event) => {
       } else if (event.data.watermarkType === 'digimarc') {
         Logger.info('Processing digimarc watermark', { imageId: event.data.imageId });
 
-        const file = await dataUrlToFile(event.data.dataURI, 'filename');
-        addToTimeline('Prepared file to read watermark Digimarc');
+        let file = null;
+        try {
+          file = dataUrlToFile(event.data.dataURI, 'filename');
+        } catch (error) {
+          if (!(error instanceof OriginalMediaUnavailableError)) throw error;
+          Logger.warn('Skipping Digimarc SBR lookup: original media bytes unavailable', {
+            imageId,
+            src: event.data.src,
+            reason: error.message,
+          });
+          response.error = `Digimarc watermark lookup skipped: ${error.message}`;
+        }
 
-        const contentType = CONTENT_TYPE.JUMBF;
-        const wmResult = await getManifestFromWatermark(file, contentType, timelineName);
-        addToTimeline('Manifest obtained from SBR Digimarc');
+        if (file) {
+          const settings = await chrome.runtime.sendMessage({
+            type: MSG_GET_DIGIMARC_RESIZE_SETTING,
+          });
+          if (typeof settings?.resizeDigimarcImages !== 'boolean') {
+            throw new Error(settings?.error || 'Failed to read Digimarc resize setting');
+          }
+          file = await prepareDigimarcUpload(
+            file,
+            settings.resizeDigimarcImages
+              ? (imageFile) => resizeImageBlob(imageFile, API_SBR_DIGIMARC_RESIZE_PARAM)
+              : null,
+          );
+          addToTimeline('Prepared file to read watermark Digimarc');
 
-        if (wmResult.success) {
-          Logger.info('Watermark found in image', { imageId });
-          response.retrievedManifest = wmResult.manifest;
-          response.rawRetrievedManifestStore = wmResult.rawManifestStore;
-          response.watermarkType = 'digimarc';
-          response.hammingDistance = wmResult.hammingDistance;
+          const contentType = CONTENT_TYPE.JUMBF;
+          const wmResult = await getManifestFromWatermark(file, contentType, timelineName);
+          addToTimeline('Manifest obtained from SBR Digimarc');
 
-          // Update ViewMore URL for the validation UI component, preferring recovered manifest URL
-          response.viewMoreUrl = generateVerifyUrl(wmResult.manifestUrl) || generateVerifyUrl(event.data.src);
-          Logger.info('Update ViewMore URL generated', { viewMoreUrl: response.viewMoreUrl });
+          if (wmResult.success) {
+            Logger.info('Watermark found in image', { imageId });
+            response.retrievedManifest = wmResult.manifest;
+            response.rawRetrievedManifestStore = wmResult.rawManifestStore;
+            response.watermarkType = 'digimarc';
+            response.hammingDistance = wmResult.hammingDistance;
+
+            // Update ViewMore URL for the validation UI component, preferring recovered manifest URL
+            response.viewMoreUrl = generateVerifyUrl(wmResult.manifestUrl) || generateVerifyUrl(event.data.src);
+            Logger.info('Update ViewMore URL generated', { viewMoreUrl: response.viewMoreUrl });
+          }
         }
       } else {
         Logger.warn('Unknown watermark type', { imageId });

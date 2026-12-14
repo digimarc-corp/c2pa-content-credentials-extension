@@ -90,13 +90,24 @@ export function removeCaiComponents() {
 
 function toDataURL(url, callback) {
   const xhr = new XMLHttpRequest();
+  const fail = (reason) => {
+    Logger.warn('Could not capture original media bytes', { url, reason });
+    callback(null);
+  };
   xhr.onload = () => {
+    if (xhr.status < 200 || xhr.status >= 300) {
+      fail(`HTTP ${xhr.status}`);
+      return;
+    }
     const reader = new FileReader();
     reader.onloadend = () => {
       callback(reader.result);
     };
+    reader.onerror = () => fail('FileReader error');
     reader.readAsDataURL(xhr.response);
   };
+  xhr.onerror = () => fail('network error');
+  xhr.onabort = () => fail('aborted');
   xhr.open('GET', url);
   xhr.responseType = 'blob';
   xhr.send();
@@ -104,10 +115,10 @@ function toDataURL(url, callback) {
 
 /**
  * Converts the source of an image to a data URL and returns a Promise that resolves with the data
- * URL.
+ * URL of the original (not re-encoded) bytes, or null when they cannot be retrieved.
  *
  * @param {HTMLImageElement} image - The image element to convert.
- * @returns {Promise<string>} A Promise that resolves with the data URL of the image.
+ * @returns {Promise<string|null>} A Promise that resolves with the data URL of the image.
  */
 function setImageDataURI(image) {
   const sourceUrl = image.currentSrc || image.src;
@@ -851,11 +862,15 @@ export async function resizeImageBlob(blob, maxDimension) {
   const img = new Image();
 
   // Wait for the image to load
-  await new Promise((resolve, reject) => {
-    img.onload = resolve;
-    img.onerror = reject;
-    img.src = imageUrl;
-  });
+  try {
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = imageUrl;
+    });
+  } finally {
+    URL.revokeObjectURL(imageUrl);
+  }
 
   // Step 3: Resize the Image
   const canvas = document.createElement('canvas');

@@ -20,6 +20,25 @@ test('Extension is correctly loaded', async ({ page, extensionId }) => {
   await expect(page.locator('#toggle')).toBeVisible();
 });
 
+test('Digimarc image resizing is opt-in and persists', async ({ page, extensionId }) => {
+  await page.goto(popupUrl(extensionId));
+  await page.locator('#experimental-header').click();
+  const toggle = page.locator('#toggle-resize-digimarc-images');
+  await expect(toggle).not.toBeChecked();
+  await toggle.check();
+  await expect.poll(() => page.evaluate(
+    () => globalThis.chrome.storage.local.get('resizeDigimarcImages'),
+  )).toEqual({ resizeDigimarcImages: true });
+
+  await page.reload();
+  await page.locator('#experimental-header').click();
+  await expect(toggle).toBeChecked();
+  await toggle.uncheck();
+  await expect.poll(() => page.evaluate(
+    () => globalThis.chrome.storage.local.get('resizeDigimarcImages'),
+  )).toEqual({ resizeDigimarcImages: false });
+});
+
 test('C2PA icons are correctly added to the DOM', async ({ page, extensionId }) => {
   await setAutomaticValidation(page, extensionId, true);
   await page.goto(samplePageUrl);

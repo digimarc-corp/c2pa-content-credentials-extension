@@ -6,6 +6,7 @@ import {
 } from '../config.js';
 import { displayProcessStatus } from './statusIndicator.js';
 import Logger from './logger.js';
+import { buildMatchesByContentRequest } from './sbrUpload.js';
 
 export const compareManifests = (manifest1, manifest2) => {
   const ignoredKeys = new Set([
@@ -409,7 +410,12 @@ export const getC2PAManifest = async (
       rawRetrievedManifestStore,
       availableWatermarks,
       hammingDistance,
+      error: lookupError,
     } = await chrome.runtime.sendMessage(event);
+
+    if (lookupError) {
+      Logger.warn('Content Credentials lookup reported an error', { imgId, error: lookupError });
+    }
 
     const hasAnyManifest = Boolean(manifest || retrievedManifest);
 
@@ -456,16 +462,7 @@ export const fetchManifestFromSBR = async (file, contentType = null) => {
   Logger.info('C2PA Manifest retrieval from SBR started');
 
   // TODO change to binary call
-  const data = new FormData();
-  data.append('file', file);
-  const requestOptions = {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${API_SBR_DIGIMARC_CALLER_ID}`,
-    },
-    body: data,
-    redirect: 'follow',
-  };
+  const requestOptions = buildMatchesByContentRequest(file, API_SBR_DIGIMARC_CALLER_ID);
 
   const matchesByContentResponse = await fetch(`${API_SBR_DIGIMARC}/matches/byContent?alg=com.digimarc.validate.1`, requestOptions);
   if (matchesByContentResponse.status !== 200) return { success: false };
