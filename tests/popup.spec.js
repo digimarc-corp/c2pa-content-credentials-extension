@@ -23,7 +23,7 @@ test('Extension is correctly loaded', async ({ page, extensionId }) => {
 test('Digimarc image resizing is opt-in and persists', async ({ page, extensionId }) => {
   await page.goto(popupUrl(extensionId));
   await page.locator('#experimental-header').click();
-  const toggle = page.locator('#toggle-resize-digimarc-images');
+  const toggle = page.getByRole('checkbox', { name: 'Resize images for Digimarc lookup' });
   await expect(toggle).not.toBeChecked();
   await toggle.check();
   await expect.poll(() => page.evaluate(

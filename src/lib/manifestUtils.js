@@ -1,9 +1,9 @@
 /* eslint-disable no-undef */
 import {
-  EVENT_TYPE_C2PA_MANIFEST,
   API_SBR_DIGIMARC,
   API_SBR_DIGIMARC_CALLER_ID,
 } from '../config.js';
+import { EVENT_TYPE_C2PA_MANIFEST } from '../messages.js';
 import { displayProcessStatus } from './statusIndicator.js';
 import Logger from './logger.js';
 import { buildMatchesByContentRequest } from './sbrUpload.js';
@@ -334,6 +334,7 @@ export const getC2PAManifest = async (
   lookForWatermark,
 ) => {
   const noCredentialsMessage = 'No Content Credentials found';
+  const lookupFailedMessage = 'Could not check Content Credentials';
 
   // Start the process
   const markAsComplete = displayProcessStatus(
@@ -420,18 +421,16 @@ export const getC2PAManifest = async (
     const hasAnyManifest = Boolean(manifest || retrievedManifest);
 
     if (!hasAnyManifest) {
-      if (singleImageVerification) {
-        // Mark the process as complete
-        markAsComplete(true, noCredentialsMessage);
-      } else {
-        // Automatic mode: close with explicit not-found feedback.
-        markAsComplete(true, noCredentialsMessage);
-      }
+      markAsComplete(true, lookupError ? lookupFailedMessage : noCredentialsMessage);
       return;
     }
 
-    // Mark the process as complete
-    markAsComplete(false, 'Content Credentials found');
+    markAsComplete(
+      Boolean(lookupError),
+      lookupError
+        ? 'Content Credentials found, but the check could not be completed'
+        : 'Content Credentials found',
+    );
 
     displayManifest(
       manifest,
@@ -445,16 +444,8 @@ export const getC2PAManifest = async (
       addIconForImage,
     );
   } catch (error) {
-    if (singleImageVerification) {
-      // Mark the process as complete
-      markAsComplete(true, noCredentialsMessage);
-    } else {
-      // Automatic mode: avoid leaving the in-progress indicator visible on failures.
-      markAsComplete(true, noCredentialsMessage);
-      // Mark the process as complete
-      // markAsComplete(false, 'Error retrieving Content Credentials');
-      Logger.error(error);
-    }
+    Logger.error('Content Credentials lookup failed', { imgId, error: error.message });
+    markAsComplete(true, lookupFailedMessage);
   }
 };
 
@@ -465,13 +456,19 @@ export const fetchManifestFromSBR = async (file, contentType = null) => {
   const requestOptions = buildMatchesByContentRequest(file, API_SBR_DIGIMARC_CALLER_ID);
 
   const matchesByContentResponse = await fetch(`${API_SBR_DIGIMARC}/matches/byContent?alg=com.digimarc.validate.1`, requestOptions);
-  if (matchesByContentResponse.status !== 200) return { success: false };
+  if (matchesByContentResponse.status !== 200) {
+    throw new Error(`Digimarc SBR match lookup failed: HTTP ${matchesByContentResponse.status}`);
+  }
 
   const matchesByContentResponseJSON = await matchesByContentResponse.json();
   Logger.info('Matches by Content SBR response', { matchesByContentResponseJSON });
 
-  const manifestId = matchesByContentResponseJSON?.matches?.[0]?.manifestId;
-  if (!manifestId) return { success: false };
+  if (!Array.isArray(matchesByContentResponseJSON?.matches)) {
+    throw new Error('Digimarc SBR returned an invalid match response');
+  }
+  if (matchesByContentResponseJSON.matches.length === 0) return { success: false };
+  const manifestId = matchesByContentResponseJSON.matches[0]?.manifestId;
+  if (!manifestId) throw new Error('Digimarc SBR match is missing a manifest ID');
 
   const manifestUrl = `${API_SBR_DIGIMARC}/manifests/${encodeURIComponent(manifestId)}`;
 
@@ -486,7 +483,9 @@ export const fetchManifestFromSBR = async (file, contentType = null) => {
     headers: manifestHeaders,
   });
   Logger.info('Manifest retrieval response', { manifestsResponse });
-  if (manifestsResponse.status !== 200) return { success: false };
+  if (manifestsResponse.status !== 200) {
+    throw new Error(`Digimarc SBR manifest retrieval failed: HTTP ${manifestsResponse.status}`);
+  }
 
   const response = {
     success: true,

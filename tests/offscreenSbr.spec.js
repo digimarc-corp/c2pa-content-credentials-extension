@@ -1,6 +1,12 @@
+import { readFile } from 'fs/promises';
+import path, { dirname } from 'path';
+import { fileURLToPath } from 'url';
 import { test, expect } from './fixtures';
 
-test('offscreen Digimarc lookup uses the saved resize setting', async ({ context, page, extensionId }) => {
+// eslint-disable-next-line no-underscore-dangle
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+test('offscreen Digimarc lookup handles resize settings and service failures', async ({ context, page, extensionId }) => {
   await page.goto(`chrome-extension://${extensionId}/popup/popup.html`);
   const cdp = await context.newCDPSession(page);
   let offscreenTarget;
@@ -44,11 +50,13 @@ test('offscreen Digimarc lookup uses the saved resize setting', async ({ context
     return result.result.result.value;
   };
 
+  await expect.poll(() => evaluateOffscreen('document.readyState')).toBe('complete');
   await evaluateOffscreen(`(${(() => {
     const originalFetch = globalThis.fetch;
     globalThis.sbrUploads = [];
     globalThis.fetch = async (url, options) => {
       if (typeof url === 'string' && url.includes('/matches/byContent?alg=com.digimarc.validate.1')) {
+        if (globalThis.failSbrLookup) return new Response('', { status: 503 });
         const file = options.body.get('file');
         const bitmap = await createImageBitmap(file);
         const dataURL = await new Promise((resolve) => {
@@ -97,4 +105,20 @@ test('offscreen Digimarc lookup uses the saved resize setting', async ({ context
   expect(uploads).toHaveLength(2);
   expect(uploads[0]).toEqual({ width: 1600, height: 800, dataURL: dataURI });
   expect(uploads[1]).toMatchObject({ width: 784, height: 392 });
+
+  await evaluateOffscreen('globalThis.failSbrLookup = true');
+  const image = await readFile(path.resolve(__dirname, '../docs/photo-rddm-validate-protected.jpg'));
+  const imageWithCredentials = `data:image/jpeg;base64,${image.toString('base64')}`;
+  const failure = await page.evaluate(async (source) => globalThis.chrome.runtime.sendMessage({
+    type: 'c2pa-manifest',
+    data: {
+      imageId: 'sbr-error-with-embedded-credentials',
+      src: source,
+      dataURI: source,
+      lookForWm: true,
+      watermarkType: 'digimarc',
+    },
+  }), imageWithCredentials);
+  expect(failure.error).toContain('HTTP 503');
+  expect(failure.manifest).toBeTruthy();
 });

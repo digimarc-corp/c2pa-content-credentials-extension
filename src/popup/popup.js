@@ -4,7 +4,7 @@ import {
   MSG_INJECT_C2PA_INDICATOR,
   MSG_REVERT_C2PA_INDICATOR,
   MSG_VERIFY_TRUST_UPDATED,
-} from '../config.js';
+} from '../messages.js';
 
 /* eslint-disable no-undef */
 document.addEventListener('DOMContentLoaded', async () => {

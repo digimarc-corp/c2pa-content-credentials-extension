@@ -84,6 +84,8 @@ When the extension is enabled, you will now see the C2PA pin on top of every ima
 
 When enabled via the `Enable Watermark detection` toggle in the popup, the extension will attempt to recover C2PA manifests from the watermarks embedded in media, allowing it to display credentials even when they are not embedded directly in the media file.
 
+If a lookup cannot be completed, the extension reports the failure separately from a completed search that found no Content Credentials.
+
 Under **Experimental**, `Resize images for Digimarc lookup` optionally resizes and re-encodes images before sending them to Digimarc SBR. It is off by default, preserving the original bytes. This setting does not affect audio, video, or Adobe TrustMark lookups.
 
 ### Embedded vs Recovered Manifests
@@ -113,7 +115,7 @@ You can also check out the code and install the extension locally
 1. Clone this repository.
 2. Run `npm install`.
 3. Copy `src/config-template.js` to `src/config.js` and fill in your local configuration values.
-   If you already have a local `src/config.js`, add any new message constants from the template, including `MSG_GET_DIGIMARC_RESIZE_SETTING`.
+   Shared extension message constants are maintained in `src/messages.js`; existing local configuration files do not need to be updated when messages change.
 4. Build the extension using one of:
    - `npm run build` - Production build (optimized, minified)
    - `npm run build:dev` - Development build (faster, with source maps)

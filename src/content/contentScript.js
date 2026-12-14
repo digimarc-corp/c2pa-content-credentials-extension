@@ -16,7 +16,7 @@ import {
   MSG_VERIFY_SINGLE_IMAGE,
   MSG_VERIFY_SINGLE_VIDEO,
   MSG_VERIFY_SINGLE_AUDIO,
-} from '../config.js';
+} from '../messages.js';
 import {
   addC2PAIndicatorOnAllComponents,
   handleSingleAudio,

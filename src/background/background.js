@@ -14,8 +14,8 @@ import {
   MSG_ENABLE_LOOK_FOR_WATERMARK,
   MSG_GET_VERIFY_TRUST_SETTING,
   MSG_GET_DIGIMARC_RESIZE_SETTING,
-  WHITELISTED_WM_AUTO_URLS,
-} from '../config.js';
+} from '../messages.js';
+import { WHITELISTED_WM_AUTO_URLS } from '../config.js';
 
 // Utility functions
 function disableMenuItem(id) {

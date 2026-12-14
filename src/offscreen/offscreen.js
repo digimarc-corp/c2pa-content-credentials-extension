@@ -4,22 +4,24 @@
 import { createC2pa, isSupportedReaderFormat } from '@contentauth/c2pa-web/inline';
 
 import {
-  EVENT_TYPE_C2PA_MANIFEST,
-  EVENT_TYPE_C2PA_MANIFEST_RESPONSE,
   API_SBR_ADOBE,
   API_SBR_ADOBE_CALLER_ID,
   C2PA_VERSION,
   API_SBR_DIGIMARC_RESIZE_PARAM,
   API_SBR_ADOBE_RESIZE_PARAM,
-  MSG_GET_VERIFY_TRUST_SETTING,
-  MSG_GET_DIGIMARC_RESIZE_SETTING,
-  MSG_VERIFY_TRUST_UPDATED,
   C2PA_TRUST_ANCHORS_LOCAL_PATH,
   C2PA_ALLOWED_LIST_LOCAL_PATH,
   C2PA_TRUST_CONFIG_LOCAL_PATH,
   C2PA_OFFICIAL_TRUST_ANCHORS_LOCAL_PATH,
   C2PA_OFFICIAL_TSA_TRUST_ANCHORS_LOCAL_PATH,
 } from '../config.js';
+import {
+  EVENT_TYPE_C2PA_MANIFEST,
+  EVENT_TYPE_C2PA_MANIFEST_RESPONSE,
+  MSG_GET_VERIFY_TRUST_SETTING,
+  MSG_GET_DIGIMARC_RESIZE_SETTING,
+  MSG_VERIFY_TRUST_UPDATED,
+} from '../messages.js';
 import {
   convertDataURLtoBlob, isImageAccessible, resizeImageBlob,
 } from '../lib/imageUtils.js';
@@ -185,6 +187,7 @@ async function toBlobInput(asset) {
         Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
       },
     });
+    if (!fetched.ok) throw new Error(`Failed to fetch media: HTTP ${fetched.status}`);
     return { blob: await fetched.blob(), sourceUrl: asset };
   }
 
@@ -195,6 +198,7 @@ async function toBlobInput(asset) {
         Accept: 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
       },
     });
+    if (!fetched.ok) throw new Error(`Failed to fetch media: HTTP ${fetched.status}`);
     return { blob: await fetched.blob(), sourceUrl: asset.src };
   }
 
@@ -816,7 +820,7 @@ const getManifestFromWatermark = async (file, contentType, timelineName = null) 
   addToTimeline('Fetched manifest from SBR Digimarc');
 
   if (!manifestResult.success) {
-    Logger.warn('Failed to fetch manifest from watermark');
+    Logger.info('No matching manifest found for watermark');
     return { success: false };
   }
 
@@ -834,8 +838,7 @@ const getManifestFromWatermark = async (file, contentType, timelineName = null) 
       { source: 'digimarc-watermark' },
     );
     if (!manifestStore) {
-      Logger.warn('No C2PA metadata found in JUMBF blob');
-      return { success: false };
+      throw new Error('No C2PA metadata found in Digimarc SBR manifest');
     }
     trustSource = await resolveTrustSourceFromBlob(responseBlob, { source: 'digimarc-watermark' });
     Logger.info('Manifest store converted from Blob response', { manifestStore });
@@ -844,8 +847,7 @@ const getManifestFromWatermark = async (file, contentType, timelineName = null) 
   addToTimeline('Read manifestStore from JUMBF Blob');
 
   if (!manifestStore) {
-    Logger.warn('Failed to convert manifest from watermark');
-    return { success: false };
+    throw new Error('Failed to convert Digimarc SBR manifest');
   }
 
   const { manifestStore: l2ManifestStore } = await createL2ManifestStore(manifestStore, {
@@ -872,20 +874,19 @@ const dataUrlToFile = (dataUrl, filename) => {
 const handleC2PAManifestMessage = async (event) => {
   const timelineName = `c2pa-${event?.data?.imageId || Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   const addToTimeline = (message) => TimelineLogger.addToTimeline(timelineName, message);
+  const response = {
+    type: EVENT_TYPE_C2PA_MANIFEST_RESPONSE,
+    imageId: event.data.imageId,
+    manifest: null,
+    validationStatus: null,
+    retrievedManifest: null,
+    availableWatermarks: event.data.availableWatermarks || null,
+    hammingDistance: null,
+    viewMoreUrl: null,
+  };
   TimelineLogger.startTimeline(timelineName);
   try {
     Logger.info('Processing C2PA manifest message', { imageId: event.data.imageId });
-
-    const response = {
-      type: EVENT_TYPE_C2PA_MANIFEST_RESPONSE,
-      imageId: event.data.imageId,
-      manifest: null,
-      validationStatus: null,
-      retrievedManifest: null,
-      availableWatermarks: event.data.availableWatermarks || null,
-      hammingDistance: null,
-      viewMoreUrl: null,
-    };
 
     let image = event.data.src;
     const { imageId } = event.data;
@@ -1093,7 +1094,7 @@ const handleC2PAManifestMessage = async (event) => {
     return response;
   } catch (error) {
     Logger.error('Error processing manifest message', { error });
-    return { error: error.message };
+    return { ...response, error: error.message };
   } finally {
     TimelineLogger.closeTimeline(timelineName);
   }
