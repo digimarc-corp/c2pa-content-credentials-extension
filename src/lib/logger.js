@@ -13,28 +13,39 @@ const Logger = (() => {
   // Set the initial log level based on the environment variable (default to DEBUG if not set)
   let currentLogLevel = LOG_LEVELS[process.env.LOG_LEVEL || 'DEBUG'];
 
-  const getCallerFunctionName = () => {
-    const error = new Error();
-    const stack = error.stack || '';
-    const stackLines = stack.split('\n');
+  const formatValue = (value) => {
+    if (typeof value === 'string') return value;
 
-    if (stackLines.length >= 3) {
-      const callerLine = stackLines[4]; // Adjust index for browser-specific formatting
-      const match = callerLine.match(/at (\S+)/);
-      return match ? callerLine.trim() : 'anonymous';
+    const ancestors = [];
+    try {
+      const formatted = JSON.stringify(value, function formatLogValue(key, current) {
+        if (typeof current === 'bigint') return `${current}n`;
+        if (current instanceof Error) {
+          return { name: current.name, message: current.message, stack: current.stack };
+        }
+        if (current && typeof current === 'object') {
+          while (ancestors.length && ancestors[ancestors.length - 1] !== this) {
+            ancestors.pop();
+          }
+          if (ancestors.includes(current)) return '[Circular]';
+          ancestors.push(current);
+        }
+        return current;
+      });
+      return formatted === undefined ? String(value) : formatted;
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.warn('[Logger] Could not format log context', error);
+      return '[Unserializable log value]';
     }
-    return 'anonymous';
   };
 
   const log = (level, message, ...optionalParams) => {
     if (LOG_LEVELS[level] >= currentLogLevel) {
       const timestamp = new Date().toISOString();
-      const callerFunctionName = getCallerFunctionName();
+      const details = [message, ...optionalParams].map(formatValue).join(' ');
       // eslint-disable-next-line no-console
-      console[level.toLowerCase()](
-        `[${timestamp}] [${level}] [${callerFunctionName}] ${message}`,
-        ...optionalParams,
-      );
+      console[level.toLowerCase()](`[${timestamp}] [${level}] ${details}`);
     }
   };
 

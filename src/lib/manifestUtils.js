@@ -482,7 +482,7 @@ export const fetchManifestFromSBR = async (file, contentType = null) => {
     method: 'GET',
     headers: manifestHeaders,
   });
-  Logger.info('Manifest retrieval response', { manifestsResponse });
+  Logger.info('Manifest retrieval response', { status: manifestsResponse.status });
   if (manifestsResponse.status !== 200) {
     throw new Error(`Digimarc SBR manifest retrieval failed: HTTP ${manifestsResponse.status}`);
   }

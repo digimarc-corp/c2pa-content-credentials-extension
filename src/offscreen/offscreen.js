@@ -671,16 +671,11 @@ const validateC2pa = async (image, imageId) => {
   );
 
   if (!manifestStore) {
-    Logger.warn('No C2PA metadata found in image', { imageId });
+    Logger.debug('No embedded C2PA metadata found in image', { imageId });
     return;
   }
 
   Logger.info('ManifestStore read from Image successfully', { manifestStore });
-
-  if (!manifestStore) {
-    Logger.warn('No manifest store found for the image', { imageId });
-    return;
-  }
 
   let trustSource = null;
   if (verifyTrustSetting && isManifestTrusted(manifestStore)) {
@@ -974,7 +969,7 @@ const handleC2PAManifestMessage = async (event) => {
         addToTimeline('Fetched /matchByContent Trustmark');
 
         if (!matchByContentResponse.ok) {
-          Logger.error('Server error during SBR matchByContent', { status: matchByContentResponse });
+          Logger.error('Server error during SBR matchByContent', { status: matchByContentResponse.status });
           throw new Error(`Server error: ${matchByContentResponse.status}`);
         }
 
@@ -1000,7 +995,7 @@ const handleC2PAManifestMessage = async (event) => {
           addToTimeline('Fetched /manifests Trustmark');
 
           if (!manifestsResponse.ok) {
-            Logger.error('Server error during SBR manifest fetch', { status: manifestsResponse });
+            Logger.error('Server error during SBR manifest fetch', { status: manifestsResponse.status });
             throw new Error(`Server error: ${manifestsResponse.status}`);
           }
 
@@ -1008,9 +1003,9 @@ const handleC2PAManifestMessage = async (event) => {
           response.viewMoreUrl = generateVerifyUrl(manifestEndpoint) || generateVerifyUrl(event.data.src);
           Logger.info('Update ViewMore URL generated', { viewMoreUrl: response.viewMoreUrl });
 
-          Logger.info('SBR manifest response', { manifestsResponse });
+          Logger.info('SBR manifest response', { status: manifestsResponse.status });
           const responseBlob = await manifestsResponse.blob();
-          Logger.info('Manifest blob fetched successfully', { responseBlob });
+          Logger.info('Manifest blob fetched successfully', { type: responseBlob.type, size: responseBlob.size });
           const manifestStore = await readManifestStoreFromBlob(
             responseBlob,
             [responseBlob.type, 'application/x-c2pa-manifest-store', 'application/c2pa', 'image/jpeg'],

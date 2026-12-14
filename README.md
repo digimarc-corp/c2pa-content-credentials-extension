@@ -152,6 +152,10 @@ Here is a list of the components we currently remove when the extension is enabl
 
 Because the extension validates media directly in the browser, access depends on how images are served. For public http(s) URLs, the extension fetches the original source directly — this is preferred as it preserves full file fidelity. For non-public or locally-served sources, it falls back to a `dataURI` representation, which may not work in all cases depending on the type, origin, or CORS policy of the media.
 
+### Logging
+
+The browser console shows timestamped logs with a severity level and JSON-formatted context. Production builds show warnings and errors; development builds also show diagnostic logs. Review logs before sharing them, as they may contain media URLs or metadata.
+
 ## Contributions
 
 We encourage anyone in the community to contribute to the project, this can be done in different ways:
