@@ -5,6 +5,8 @@ import {
   MSG_REVERT_C2PA_INDICATOR,
   MSG_VERIFY_TRUST_UPDATED,
 } from '../messages.js';
+import { API_SBR_DIGIMARC, API_SBR_ADOBE } from '../config.js';
+import Logger from '../lib/logger.js';
 
 /* eslint-disable no-undef */
 document.addEventListener('DOMContentLoaded', async () => {
@@ -139,27 +141,54 @@ document.getElementById('settings-button').addEventListener('click', () => {
   document.getElementById('settings-menu').classList.toggle('hidden');
 });
 
-// Measure both popup heights before the first paint so we can swap between
-// exact px values without any mid-frame layout reads (which cause flicker).
-(function initExperimentalToggle() {
-  const section = document.getElementById('debug-section');
-  const content = document.getElementById('experimental-content');
-  const header = document.getElementById('experimental-header');
+[
+  { name: 'Digimarc', url: API_SBR_DIGIMARC, elementId: 'digimarc-service-host' },
+  { name: 'Adobe', url: API_SBR_ADOBE, elementId: 'adobe-service-host' },
+].forEach(({ name, url, elementId }) => {
+  const element = document.getElementById(elementId);
+  try {
+    const parsedUrl = new URL(url);
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      throw new TypeError('Unsupported service URL protocol');
+    }
+    element.textContent = `(${parsedUrl.host})`;
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    Logger.error('Invalid manifest recovery service URL', { service: name });
+    element.textContent = '(invalid service URL)';
+  }
+});
 
-  // Content is hidden via CSS (display:none) at this point.
-  const collapsedHeight = document.documentElement.scrollHeight;
+// Measure section heights before the first paint to avoid flicker when toggling.
+(function initCollapsibleSections() {
+  const popupBottom = () => document.querySelector('.bottom-bar').getBoundingClientRect().bottom + window.scrollY;
+  const collapsedHeight = popupBottom();
+  const sections = [
+    { section: 'recovery-services-section', content: 'recovery-services-content', header: 'recovery-services-header' },
+    { section: 'debug-section', content: 'experimental-content', header: 'experimental-header' },
+  ].map(({ section, content, header }) => {
+    const contentElement = document.getElementById(content);
+    contentElement.style.display = 'block';
+    const expandedHeight = popupBottom() - collapsedHeight;
+    contentElement.style.display = '';
 
-  // Temporarily force-show to measure the expanded size.
-  content.style.display = 'block';
-  const expandedHeight = document.documentElement.scrollHeight;
-  content.style.display = ''; // restore CSS control (display:none)
+    return {
+      section: document.getElementById(section),
+      header: document.getElementById(header),
+      expandedHeight,
+    };
+  });
+  document.documentElement.style.height = `${Math.ceil(collapsedHeight)}px`;
 
-  // Pin the popup to the collapsed size immediately.
-  document.documentElement.style.height = `${collapsedHeight}px`;
-
-  header.addEventListener('click', () => {
-    const isOpen = section.classList.toggle('open');
-    // Swap to the pre-measured height — no layout read at click time.
-    document.documentElement.style.height = `${isOpen ? expandedHeight : collapsedHeight}px`;
+  sections.forEach((item) => {
+    item.header.addEventListener('click', () => {
+      const isOpen = item.section.classList.toggle('open');
+      item.header.setAttribute('aria-expanded', String(isOpen));
+      const height = sections.reduce(
+        (total, entry) => total + (entry.section.classList.contains('open') ? entry.expandedHeight : 0),
+        collapsedHeight,
+      );
+      document.documentElement.style.height = `${Math.ceil(height)}px`;
+    });
   });
 }());

@@ -84,6 +84,8 @@ When the extension is enabled, you will now see the C2PA pin on top of every ima
 
 When enabled via the `Enable Watermark detection` toggle in the popup, the extension will attempt to recover C2PA manifests from the watermarks embedded in media, allowing it to display credentials even when they are not embedded directly in the media file.
 
+The popup's **Manifest Recovery Services** section lists the configured Manifest Recovery lookup hosts. A service may direct manifest retrieval to another endpoint.
+
 If a lookup cannot be completed, the extension reports the failure separately from a completed search that found no Content Credentials.
 
 Under **Experimental**, `Resize images for Digimarc lookup` optionally resizes and re-encodes images before sending them to Digimarc SBR. It is off by default, preserving the original bytes. This setting does not affect audio, video, or Adobe TrustMark lookups.

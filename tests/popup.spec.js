@@ -1,4 +1,5 @@
 import { test, expect } from './fixtures';
+import { API_SBR_ADOBE, API_SBR_DIGIMARC } from '../src/config.js';
 
 const popupUrl = (extensionId) => `chrome-extension://${extensionId}/popup/popup.html`;
 const samplePageUrl = 'https://wm-c2pa-samples.netlify.app/';
@@ -18,6 +19,61 @@ test('Extension is correctly loaded', async ({ page, extensionId }) => {
   await page.goto(popupUrl(extensionId));
   await expect(page.locator('.toggle-container').first()).toBeVisible();
   await expect(page.locator('#toggle')).toBeVisible();
+});
+
+test('Manifest recovery services and Experimental sections expand independently', async ({ page, extensionId }) => {
+  await page.goto(popupUrl(extensionId));
+  const services = page.getByRole('button', { name: 'Manifest Recovery Services' });
+  const experimental = page.getByRole('button', { name: 'Experimental' });
+  const servicesContent = page.locator('#recovery-services-content');
+  const experimentalContent = page.locator('#experimental-content');
+  const popupHeight = () => page.evaluate(() => document.documentElement.getBoundingClientRect().height);
+  const expectPopupFits = async () => {
+    const dimensions = await page.evaluate(() => ({
+      height: document.documentElement.getBoundingClientRect().height,
+      bottom: document.querySelector('.bottom-bar').getBoundingClientRect().bottom,
+    }));
+    expect(dimensions.height).toBeGreaterThanOrEqual(dimensions.bottom);
+  };
+
+  await expect(services).toHaveAttribute('aria-expanded', 'false');
+  await expect(experimental).toHaveAttribute('aria-expanded', 'false');
+  await expect(servicesContent).toBeHidden();
+  await expect(experimentalContent).toBeHidden();
+  const collapsedHeight = await popupHeight();
+  await expectPopupFits();
+
+  await services.focus();
+  await page.keyboard.press('Enter');
+  await expect(services).toHaveAttribute('aria-expanded', 'true');
+  await expect(servicesContent).toBeVisible();
+  await expect(servicesContent).toContainText('Digimarc');
+  await expect(servicesContent).toContainText('Adobe');
+  await expect(page.locator('#digimarc-service-host')).toHaveText(`(${new URL(API_SBR_DIGIMARC).host})`);
+  await expect(page.locator('#adobe-service-host')).toHaveText(`(${new URL(API_SBR_ADOBE).host})`);
+  const servicesHeight = await popupHeight();
+  expect(servicesHeight).toBeGreaterThan(collapsedHeight);
+  await expectPopupFits();
+
+  await experimental.click();
+  await expect(experimental).toHaveAttribute('aria-expanded', 'true');
+  await expect(experimentalContent).toBeVisible();
+  expect(await popupHeight()).toBeGreaterThan(servicesHeight);
+  await expectPopupFits();
+
+  await services.click();
+  await expect(servicesContent).toBeHidden();
+  await expect(experimentalContent).toBeVisible();
+  const experimentalHeight = await popupHeight();
+  expect(experimentalHeight).toBeGreaterThan(collapsedHeight);
+  await expectPopupFits();
+
+  await experimental.focus();
+  await page.keyboard.press('Space');
+  await expect(experimental).toHaveAttribute('aria-expanded', 'false');
+  await expect(experimentalContent).toBeHidden();
+  expect(await popupHeight()).toBe(collapsedHeight);
+  await expectPopupFits();
 });
 
 test('Digimarc image resizing is opt-in and persists', async ({ page, extensionId }) => {

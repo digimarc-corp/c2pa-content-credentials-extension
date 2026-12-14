@@ -190,7 +190,7 @@
       margin-right: 5px;
     }
 
-    .experimental-section {
+    .collapsible-section {
       width: 100%;
       border-top: 1px solid #DDD;
       border-bottom: 1px solid #DDD;
@@ -198,10 +198,16 @@
       box-sizing: border-box;
     }
 
-    .experimental-summary {
+    .collapsible-summary {
+      display: block;
+      width: 100%;
+      border: 0;
+      background: transparent;
+      font-family: inherit;
       font-size: 12px;
       font-weight: bold;
       color: #666;
+      text-align: left;
       text-transform: uppercase;
       padding: 10px 12px;
       cursor: pointer;
@@ -209,11 +215,12 @@
       list-style: none;
     }
 
-    .experimental-summary::-webkit-details-marker {
-      display: none;
+    .collapsible-summary:hover {
+      background: transparent;
+      color: #333;
     }
 
-    .experimental-summary::before {
+    .collapsible-summary::before {
       content: '';
       display: inline-block;
       width: 0;
@@ -226,20 +233,32 @@
       transform-origin: 35% 50%;
     }
 
-    #debug-section.open .experimental-summary::before {
+    .collapsible-section.open .collapsible-summary::before {
       transform: rotate(90deg);
     }
 
-    #experimental-content {
+    .collapsible-content {
       display: none;
+      padding: 0 10px 10px 12px;
     }
 
-    #debug-section.open #experimental-content {
+    .collapsible-section.open .collapsible-content {
       display: block;
     }
 
-    .experimental-content {
-      padding: 0 10px 10px 12px;
+    .recovery-services-list {
+      margin: 0;
+      padding-left: 20px;
+      font-size: 13px;
+    }
+
+    .recovery-services-list li {
+      margin: 4px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .recovery-services-list span {
+      color: #666;
     }
 
   </style>
@@ -277,9 +296,18 @@
       </div>
     </label>
   </div>
-  <div id="debug-section" class="experimental-section">
-    <div class="experimental-summary" id="experimental-header" role="button" tabindex="0">Experimental</div>
-    <div id="experimental-content" class="experimental-content">
+  <div id="recovery-services-section" class="collapsible-section">
+    <button type="button" class="collapsible-summary" id="recovery-services-header" aria-expanded="false" aria-controls="recovery-services-content">Manifest Recovery Services</button>
+    <div id="recovery-services-content" class="collapsible-content">
+      <ul class="recovery-services-list">
+        <li>Digimarc <span id="digimarc-service-host"></span></li>
+        <li>Adobe <span id="adobe-service-host"></span></li>
+      </ul>
+    </div>
+  </div>
+  <div id="debug-section" class="collapsible-section">
+    <button type="button" class="collapsible-summary" id="experimental-header" aria-expanded="false" aria-controls="experimental-content">Experimental</button>
+    <div id="experimental-content" class="collapsible-content">
       <div class="toggle-container" style="width: 100%; height: 34px;">
         <span style="font-size: 13px;">Disable signer trust verification</span>
         <label class="toggle-label">
