@@ -23,6 +23,38 @@ test.beforeEach(async ({ page }) => {
   await page.goto('http://lookup.test/');
 });
 
+test('manifest mismatches are logged at info with details at debug', async ({ page }) => {
+  const result = await page.evaluate(async () => {
+    const manifestModulePath = '/lib/manifestUtils.js';
+    const loggerModulePath = '/lib/logger.js';
+    const { compareManifests } = await import(manifestModulePath);
+    const { default: Logger } = await import(loggerModulePath);
+    const calls = [];
+    const original = { info: console.info, debug: console.debug, error: console.error };
+    console.info = (message) => calls.push({ level: 'info', message });
+    console.debug = (message) => calls.push({ level: 'debug', message });
+    console.error = (message) => calls.push({ level: 'error', message });
+    try {
+      Logger.setLevel(Logger.LOG_LEVELS.DEBUG);
+      const mismatch = compareManifests({ title: 'Embedded' }, { title: 'Recovered' });
+      const match = compareManifests({ title: 'Embedded' }, { title: 'Embedded' });
+      return { mismatch, match, calls };
+    } finally {
+      Object.assign(console, original);
+    }
+  });
+
+  expect(result.mismatch).toBe(false);
+  expect(result.match).toBe(true);
+  expect(result.calls).toHaveLength(2);
+  expect(result.calls[0]).toMatchObject({ level: 'info' });
+  expect(result.calls[0].message).toContain('Embedded and recovered manifests differ');
+  expect(result.calls[0].message).not.toContain('title');
+  expect(result.calls[1]).toMatchObject({ level: 'debug' });
+  expect(result.calls[1].message).toContain('"title":"Embedded"');
+  expect(result.calls[1].message).toContain('"title":"Recovered"');
+});
+
 test('lookup status distinguishes missing credentials from failures', async ({ page }) => {
   const statuses = await page.evaluate(async () => {
     const modulePath = '/lib/manifestUtils.js';

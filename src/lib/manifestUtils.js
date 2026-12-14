@@ -92,7 +92,8 @@ export const compareManifests = (manifest1, manifest2) => {
   const match = deepEqual(normalizedManifest1, normalizedManifest2);
 
   if (!match) {
-    Logger.error('Manifest comparison failed', {
+    Logger.info('Embedded and recovered manifests differ');
+    Logger.debug('Manifest comparison details', {
       normalizedManifest1,
       normalizedManifest2,
     });
