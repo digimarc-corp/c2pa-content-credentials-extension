@@ -16,6 +16,7 @@ import {
   MSG_GET_DIGIMARC_RESIZE_SETTING,
 } from '../messages.js';
 import { WHITELISTED_WM_AUTO_URLS } from '../config.js';
+import { DEFAULT_AUTOMATIC_SCAN, DEFAULT_WATERMARK_DETECTION } from '../settings.js';
 
 // Utility functions
 function disableMenuItem(id) {
@@ -58,7 +59,7 @@ const triggerInjectC2PAIndicator = async () => {
   try {
     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
     chrome.storage.local.get(
-      { activated: false, lookForWatermark: false },
+      { activated: DEFAULT_AUTOMATIC_SCAN, lookForWatermark: DEFAULT_WATERMARK_DETECTION },
       async (result) => {
         const tabUrl = tabs[0]?.url;
 
@@ -127,7 +128,7 @@ chrome.contextMenus.onClicked.addListener(async (info) => {
 
 // Set badge based on whether the extension is enabled or disabled
 chrome.runtime.onInstalled.addListener(async () => {
-  chrome.storage.local.get({ activated: false }, (result) => {
+  chrome.storage.local.get({ activated: DEFAULT_AUTOMATIC_SCAN }, (result) => {
     if (result.activated) {
       Logger.info('Extension installed and activated.');
       setExtensionIcon('on');

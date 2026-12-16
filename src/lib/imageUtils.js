@@ -7,6 +7,7 @@ import {
   MIN_DISTANCE_FROM_LEFT_BORDER_IN_PIXELS,
   WHITELISTED_WM_AUTO_URLS,
 } from '../config.js';
+import { DEFAULT_AUTOMATIC_SCAN, DEFAULT_WATERMARK_DETECTION } from '../settings.js';
 import Logger from './logger.js';
 // eslint-disable-next-line
 import { getC2PAManifest } from './manifestUtils.js';
@@ -452,7 +453,10 @@ async function handleImages() {
 
   intersectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
-      chrome.storage.local.get({ activated: false, lookForWatermark: false }, (result) => {
+      chrome.storage.local.get({
+        activated: DEFAULT_AUTOMATIC_SCAN,
+        lookForWatermark: DEFAULT_WATERMARK_DETECTION,
+      }, (result) => {
         removeCaiComponents();
 
         // If the image is intersecting the viewport and the plugin status is still O
@@ -519,7 +523,10 @@ function handleVideos() {
 
   intersectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
-      chrome.storage.local.get({ activated: false, lookForWatermark: false }, (result) => {
+      chrome.storage.local.get({
+        activated: DEFAULT_AUTOMATIC_SCAN,
+        lookForWatermark: DEFAULT_WATERMARK_DETECTION,
+      }, (result) => {
         removeCaiComponents();
         if (entry.isIntersecting
           && WHITELISTED_WM_AUTO_URLS.some(
@@ -566,7 +573,10 @@ function handleAudios() {
 
   intersectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
-      chrome.storage.local.get({ activated: false, lookForWatermark: false }, (result) => {
+      chrome.storage.local.get({
+        activated: DEFAULT_AUTOMATIC_SCAN,
+        lookForWatermark: DEFAULT_WATERMARK_DETECTION,
+      }, (result) => {
         removeCaiComponents();
         // If the image is intersecting the viewport and the plugin status is still ON
         if (entry.isIntersecting && result.activated) {

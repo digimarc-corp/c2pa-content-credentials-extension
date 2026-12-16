@@ -9,6 +9,13 @@ const setAutomaticValidation = async (page, extensionId, enabled = true) => {
   const toggle = page.locator('#toggle');
   await expect(toggle).toBeVisible();
 
+  const watermarkToggle = page.locator('#toggle-wm');
+  await expect(watermarkToggle).toBeChecked();
+  await watermarkToggle.uncheck();
+  await expect.poll(() => page.evaluate(
+    () => globalThis.chrome.storage.local.get('lookForWatermark'),
+  )).toEqual({ lookForWatermark: false });
+
   const isChecked = await toggle.isChecked();
   if (isChecked !== enabled) {
     await toggle.click();
@@ -19,6 +26,34 @@ test('Extension is correctly loaded', async ({ page, extensionId }) => {
   await page.goto(popupUrl(extensionId));
   await expect(page.locator('.toggle-container').first()).toBeVisible();
   await expect(page.locator('#toggle')).toBeVisible();
+});
+
+test('watermark detection defaults on, automatic scanning defaults off, and choices persist', async ({ page, extensionId }) => {
+  await page.goto(popupUrl(extensionId));
+  const automatic = page.locator('#toggle');
+  const watermark = page.locator('#toggle-wm');
+
+  await expect(watermark).toBeChecked();
+  await expect(automatic).not.toBeChecked();
+  expect(await page.evaluate(() => globalThis.chrome.storage.local.get(
+    ['activated', 'lookForWatermark'],
+  ))).toEqual({});
+
+  await watermark.uncheck();
+  await expect.poll(() => page.evaluate(
+    () => globalThis.chrome.storage.local.get('lookForWatermark'),
+  )).toEqual({ lookForWatermark: false });
+  await page.reload();
+  await expect(watermark).not.toBeChecked();
+  await expect(automatic).not.toBeChecked();
+
+  await automatic.check();
+  await expect.poll(() => page.evaluate(
+    () => globalThis.chrome.storage.local.get('activated'),
+  )).toEqual({ activated: true });
+  await page.reload();
+  await expect(automatic).toBeChecked();
+  await expect(watermark).not.toBeChecked();
 });
 
 test('Manifest recovery services and Experimental sections expand independently', async ({ page, extensionId }) => {

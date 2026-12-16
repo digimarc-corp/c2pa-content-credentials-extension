@@ -6,6 +6,7 @@ import {
   MSG_VERIFY_TRUST_UPDATED,
 } from '../messages.js';
 import { API_SBR_DIGIMARC, API_SBR_ADOBE } from '../config.js';
+import { DEFAULT_AUTOMATIC_SCAN, DEFAULT_WATERMARK_DETECTION } from '../settings.js';
 import Logger from '../lib/logger.js';
 
 /* eslint-disable no-undef */
@@ -31,8 +32,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Load the toggle switch state from storage
   chrome.storage.local.get({
-    activated: false,
-    lookForWatermark: false,
+    activated: DEFAULT_AUTOMATIC_SCAN,
+    lookForWatermark: DEFAULT_WATERMARK_DETECTION,
     verifyTrust: true,
     enableJsonManifestView: false,
     resizeDigimarcImages: false,

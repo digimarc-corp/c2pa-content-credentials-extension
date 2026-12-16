@@ -26,6 +26,7 @@ import {
 } from '../lib/imageUtils.js';
 import { displayError } from '../lib/errorUtils.js';
 import { findNearestMedia } from '../lib/videoUtils.js';
+import { DEFAULT_WATERMARK_DETECTION } from '../settings.js';
 import Logger from '../lib/logger.js'; // Import the shared logger
 
 Logger.info('Configured C2PA UI library', { library: 'c2pa-ui' });
@@ -34,6 +35,19 @@ Logger.info('Configured C2PA UI library', { library: 'c2pa-ui' });
 let clickedEl = null;
 let singleImageVerification = true;
 let lookForWatermark = false;
+let watermarkSettingVersion = 0;
+const watermarkSettingsReady = new Promise((resolve) => {
+  chrome.storage.local.get({ lookForWatermark: DEFAULT_WATERMARK_DETECTION }, (result) => {
+    if (chrome.runtime.lastError) {
+      Logger.error('Failed to read watermark detection setting', {
+        error: chrome.runtime.lastError.message,
+      });
+    } else if (watermarkSettingVersion === 0) {
+      lookForWatermark = result.lookForWatermark;
+    }
+    resolve();
+  });
+});
 
 const MESSAGE_MEDIA_MAP = {
   [MSG_VERIFY_SINGLE_IMAGE]: 'img',
@@ -68,7 +82,7 @@ function getMediaCandidateUrls(mediaElement) {
   ].map(normalizeUrl).filter(Boolean);
 }
 
-function resolveSingleVerificationTarget(messageType, srcUrl) {
+function resolveSingleVerificationTarget(messageType, srcUrl, target) {
   const expectedTag = MESSAGE_MEDIA_MAP[messageType];
 
   if (expectedTag && srcUrl) {
@@ -81,14 +95,14 @@ function resolveSingleVerificationTarget(messageType, srcUrl) {
     }
   }
 
-  if (clickedEl) {
-    const closestMedia = expectedTag ? clickedEl.closest(expectedTag) : null;
+  if (target) {
+    const closestMedia = expectedTag ? target.closest(expectedTag) : null;
     if (closestMedia) {
       return closestMedia;
     }
   }
 
-  const nearestMedia = findNearestMedia(clickedEl);
+  const nearestMedia = findNearestMedia(target);
   if (nearestMedia && nearestMedia.element && nearestMedia.type === expectedTag) {
     return nearestMedia.element;
   }
@@ -102,14 +116,13 @@ document.addEventListener('contextmenu', (event) => {
   Logger.debug('Right-clicked element saved', { clickedElement: clickedEl });
 }, true);
 
-// Register to messages coming from the background script
-chrome.runtime.onMessage.addListener((message) => {
+function handleRuntimeMessage(message, target = clickedEl) {
   Logger.debug('Received message', { type: message.type });
 
   try {
     if (message.type === MSG_GET_HTML_COMPONENT) {
       Logger.info(`Processing ${MSG_GET_HTML_COMPONENT} message`);
-      const nearestMedia = findNearestMedia(clickedEl);
+      const nearestMedia = findNearestMedia(target);
 
       if (!nearestMedia) {
         Logger.warn('No media found near the right-clicked element.');
@@ -144,7 +157,7 @@ chrome.runtime.onMessage.addListener((message) => {
       singleImageVerification = true;
       chrome.runtime.sendMessage({ type: MSG_ENABLE_RIGHT_CLICK });
     } else if (message.type === MSG_VERIFY_SINGLE_IMAGE) {
-      const imageElement = resolveSingleVerificationTarget(message.type, message.srcUrl);
+      const imageElement = resolveSingleVerificationTarget(message.type, message.srcUrl, target);
       Logger.info('Verifying single image', {
         clickedElement: clickedEl,
         resolvedElement: imageElement,
@@ -152,7 +165,7 @@ chrome.runtime.onMessage.addListener((message) => {
       });
       handleSingleImage(imageElement, singleImageVerification, lookForWatermark);
     } else if (message.type === MSG_VERIFY_SINGLE_VIDEO) {
-      const videoElement = resolveSingleVerificationTarget(message.type, message.srcUrl);
+      const videoElement = resolveSingleVerificationTarget(message.type, message.srcUrl, target);
       Logger.info('Verifying single video', {
         clickedElement: clickedEl,
         resolvedElement: videoElement,
@@ -160,7 +173,7 @@ chrome.runtime.onMessage.addListener((message) => {
       });
       handleSingleVideo(videoElement, singleImageVerification, lookForWatermark);
     } else if (message.type === MSG_VERIFY_SINGLE_AUDIO) {
-      const audioElement = resolveSingleVerificationTarget(message.type, message.srcUrl);
+      const audioElement = resolveSingleVerificationTarget(message.type, message.srcUrl, target);
       Logger.info('Verifying single audio', {
         clickedElement: clickedEl,
         resolvedElement: audioElement,
@@ -169,15 +182,27 @@ chrome.runtime.onMessage.addListener((message) => {
       handleSingleAudio(audioElement, singleImageVerification, lookForWatermark);
     } else if (message.type === MSG_DISABLE_LOOK_FOR_WATERMARK) {
       Logger.info('Disabling watermark detection');
+      watermarkSettingVersion += 1;
       lookForWatermark = false;
     } else if (message.type === MSG_ENABLE_LOOK_FOR_WATERMARK) {
       Logger.info('Enabling watermark detection');
+      watermarkSettingVersion += 1;
       lookForWatermark = true;
     } else {
       Logger.warn('Unknown message type received', { type: message.type });
     }
   } catch (error) {
     Logger.error('Error processing message', { error: error.message });
+  }
+}
+
+// Register to messages coming from the background script
+chrome.runtime.onMessage.addListener((message) => {
+  if (MESSAGE_MEDIA_MAP[message.type] || message.type === MSG_GET_HTML_COMPONENT) {
+    const target = clickedEl;
+    watermarkSettingsReady.then(() => handleRuntimeMessage(message, target));
+  } else {
+    handleRuntimeMessage(message);
   }
 });
 
