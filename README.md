@@ -82,7 +82,9 @@ When the extension is enabled, you will now see the C2PA pin on top of every ima
 
 #### Watermark Detection
 
-When enabled via the `Enable Watermark detection` toggle in the popup, the extension will attempt to recover C2PA manifests from the watermarks embedded in media, allowing it to display credentials even when they are not embedded directly in the media file.
+Watermark detection is on by default and can be disabled with the `Enable Watermark detection` toggle. During manual verification, the selected media may be sent to a recovery service to find credentials that are not embedded directly in the file. Automatic scanning remains off by default.
+
+Sites explicitly configured for automatic watermark detection can override these settings.
 
 The popup's **Manifest Recovery Services** section lists the configured Manifest Recovery lookup hosts. A service may direct manifest retrieval to another endpoint.
 
@@ -101,6 +103,16 @@ The extension can display two types of C2PA manifests:
    - Signpost Trustmark - [Learn more](https://opensource.contentauthenticity.org/docs/trustmark/c2pa/#signpost-watermark)
 
 Both types are displayed in the manifest summary, allowing you to understand the provenance of the content regardless of how the credentials were preserved. You can use any of these trustmark technologies to embed credentials that the extension will recover and display.
+
+The summary shows the CreativeWork author and signature issuer separately when available.
+It labels a timestamp as trusted only when timestamp validation and trust checks pass against the configured trust list.
+
+When embedded and recovered credentials differ, the summary asks you to review both. A difference alone does not mean either set is invalid; validation issues are reported separately.
+
+The recovered view shows the recovery API separately from the validation result. Recovered credentials are read separately from the displayed media, so their hash validation result does not independently establish whether the media matches. When this hash mismatch is the only reported issue, the summary shows "Image binding not verified"; other reported failures remain visible.
+Validation issues are explained in the summary, with their technical codes available under **Technical validation details**.
+
+An AI-generation disclosure reflects a claim in the selected credentials. Its absence does not establish that the media is AI-free.
 
 #### Testing it
 
@@ -211,6 +223,6 @@ This extension’s single purpose is to let users verify C2PA content credential
 
 - **Why all-site access is required**: C2PA-enabled media can appear on any website. The extension must run across sites to provide consistent verification where users encounter media.
 - **What data is processed**: media URLs and media bytes required to validate embedded manifests or recover manifests from supported watermark methods.
-- **When external requests occur**: on explicit user verification (manual mode), or when users enable automatic scanning and/or watermark detection.
+- **When external requests occur**: on explicit user verification (manual mode), when users enable automatic scanning, or on sites configured for automatic watermark detection. With watermark detection enabled, recovery may send media to the configured services.
 - **External services**: public Digimarc and Adobe SBR endpoints are used to resolve supported watermark-linked manifests.
 - **User control**: users can enable or disable automatic scanning and watermark detection in extension settings.

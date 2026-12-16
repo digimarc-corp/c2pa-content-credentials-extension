@@ -84,18 +84,19 @@ export function displayProcessStatus(message, duration = 5000) {
   }, 0); // Start the fade-in immediately
 
   // Function to update the statusDiv for completion
-  const markAsComplete = (isError = false, completionMessage = 'Process Complete!') => {
+  const markAsComplete = (status = 'success', completionMessage = 'Process Complete!') => {
+    const colors = { error: 'red', neutral: '#6b7280', success: '#47CAD1' };
+    if (!Object.hasOwn(colors, status)) {
+      throw new Error(`Unknown completion status: ${status}`);
+    }
+
     const textElement = statusDiv.querySelector('.status-indicator-text');
     if (textElement) {
       textElement.innerText = completionMessage;
     }
     statusDiv.style.animation = ''; // Remove the gradient animation
 
-    if (isError) {
-      statusDiv.style.borderBottom = '7px solid red'; // Red border for errors
-    } else {
-      statusDiv.style.borderBottom = '7px solid #47CAD1'; // Green border for success
-    }
+    statusDiv.style.borderBottom = `7px solid ${colors[status]}`;
 
     // Fade out and remove after the process completes
     setTimeout(() => {

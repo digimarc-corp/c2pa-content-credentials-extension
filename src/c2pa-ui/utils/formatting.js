@@ -46,6 +46,7 @@ export function formatValidationStatus(status) {
     trusted: 'Trusted',
     validated: 'Valid',
     invalid: 'Invalid',
+    'binding-unverified': 'Image binding not verified',
     recovered: 'Recovered',
     unknown: 'Unknown',
   };

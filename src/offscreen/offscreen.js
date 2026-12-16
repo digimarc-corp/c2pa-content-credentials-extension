@@ -31,6 +31,9 @@ import { fetchManifestFromSBR } from '../lib/manifestUtils.js';
 import {
   dataUrlToOriginalFile, OriginalMediaUnavailableError, prepareDigimarcUpload,
 } from '../lib/sbrUpload.js';
+import {
+  extractSuccessStatuses, hasStatusCode, isTimestampTrusted,
+} from '../lib/validationUtils.js';
 
 let c2pa;
 let c2paIsLoading = false;
@@ -221,22 +224,6 @@ async function readManifestStoreFromBlob(blob, formatCandidates, logContext, c2p
   const manifestStore = await reader.manifestStore();
   await reader.free();
   return manifestStore;
-}
-
-function extractSuccessStatuses(manifestStore) {
-  if (Array.isArray(manifestStore?.validation_results?.activeManifest?.success)) {
-    return manifestStore.validation_results.activeManifest.success;
-  }
-
-  if (Array.isArray(manifestStore?.validation_status)) {
-    return manifestStore.validation_status.filter((s) => s.success === true);
-  }
-
-  return [];
-}
-
-function hasStatusCode(statuses, code) {
-  return Array.isArray(statuses) && statuses.some((entry) => entry?.code === code);
 }
 
 function isManifestTrusted(manifestStore) {
@@ -531,6 +518,7 @@ async function createL2ManifestStore(manifestStore, metadata = {}) {
       ? {
         issuer: activeManifest.signature_info?.issuer || null,
         isoDateString: activeManifest.signature_info?.time || null,
+        timestampTrusted: isTimestampTrusted(manifestStore, verifyTrustSetting),
       }
       : null,
     claimGenerator,

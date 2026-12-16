@@ -121,4 +121,6 @@ test('offscreen Digimarc lookup handles resize settings and service failures', a
   }), imageWithCredentials);
   expect(failure.error).toContain('HTTP 503');
   expect(failure.manifest).toBeTruthy();
+  expect(failure.manifest.signature.issuer).toBe('Digimarc Corporation');
+  expect(failure.manifest.signature.timestampTrusted).toBe(true);
 });

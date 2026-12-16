@@ -316,6 +316,15 @@ export const manifestSummaryStyles = `
     line-height: 1.4;
   }
 
+  .validation-technical-details {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+
+  .validation-technical-details summary {
+    cursor: pointer;
+  }
+
   .field-note.warning {
     color: #9a5e00;
     background: #fff8e1;
@@ -350,7 +359,7 @@ export const manifestSummaryStyles = `
     color: #721c24;
   }
 
-  .status.unknown {
+  .status.unknown, .status.binding-unverified {
     background: #e2e3e5;
     color: #383d41;
   }

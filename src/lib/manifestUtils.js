@@ -14,6 +14,7 @@ export const compareManifests = (manifest1, manifest2) => {
     'validationState',
     'validation_state',
     'trustSource',
+    'timestampTrusted',
     'thumbnail',
     'watermarkProvider',
     'alert',
@@ -122,6 +123,7 @@ const displayManifest = (
   rawManifestStore,
   rawRetrievedManifestStore,
   availableWatermarks,
+  watermarkType,
   hammingDistance,
   c2paId,
   viewMoreUrl,
@@ -142,15 +144,30 @@ const displayManifest = (
     const addAlert = (message, type) => {
       alertEntries.push({ message, type });
     };
+    const getManifestAlerts = (source) => {
+      const sourceAlerts = cloneManifestSource(alertEntries);
+      if (source.aiGenerated) {
+        sourceAlerts.unshift({
+          message: 'These Content Credentials indicate that this media was generated using AI.',
+          type: 'info',
+        });
+      }
+      return sourceAlerts;
+    };
 
     if (recoveredManifest) {
       manifest = recoveredManifest;
+      if (watermarkType === 'digimarc') {
+        recoveredManifest.recoveryApi = Array.isArray(availableWatermarks)
+          && availableWatermarks.includes(1)
+          ? 'Digimarc (via Signpost)'
+          : 'Digimarc';
+      } else if (watermarkType === 'trustmark') {
+        recoveredManifest.recoveryApi = 'Adobe';
+      }
       if (_manifest) {
         addAlert('Content Credentials were cross-checked using the watermark in the image', 'info');
       }
-
-      // Keep the 'otgp' error on recovered manifests so UI can show 'recovered' status
-      // (don't clear it here - let the UI layer handle display logic)
     }
 
     if (_manifest && retrievedManifest) {
@@ -162,24 +179,10 @@ const displayManifest = (
       if (comparison) {
         manifest = _manifest;
       } else {
-        // Temporarily ignore transformed-delivery handling until the product logic is revisited.
-        const isTransformedDelivery = false;
-        if (isTransformedDelivery) {
-          addAlert(
-            'Embedded and recovered manifests differ after transformed delivery; '
-              + 'showing recovered content credentials from watermark reference.',
-            'info',
-          );
-        } else {
-          addAlert(
-            "The embedded content credentials didn't match the reference in the watermark, "
-              + 'the original content credentials were recovered.',
-            'error',
-          );
-          if (embeddedManifest) {
-            embeddedManifest.error = true;
-          }
-        }
+        addAlert(
+          'Embedded and recovered Content Credentials differ. Review both for more information.',
+          'info',
+        );
       }
     }
 
@@ -188,10 +191,6 @@ const displayManifest = (
 
     if (!_manifest) {
       addAlert('Content Credentials were recovered using the watermark in the image', 'info');
-    }
-
-    if (manifest.aiGenerated) {
-      addAlert('This media was generated using AI', 'info');
     }
 
     if (manifest.transformedDelivery) {
@@ -218,18 +217,22 @@ const displayManifest = (
     }
 
     if (embeddedManifest) {
-      embeddedManifest.alerts = cloneManifestSource(alertEntries);
-      embeddedManifest.alert = alertEntries.length > 0 ? alertEntries[alertEntries.length - 1] : null;
+      embeddedManifest.alerts = getManifestAlerts(embeddedManifest);
+      embeddedManifest.alert = embeddedManifest.alerts[embeddedManifest.alerts.length - 1] || null;
     }
 
     // pHash similarity is only meaningful for the recovered manifest (watermark-based comparison)
     if (hammingDistance && !pHashIntact(hammingDistance)) {
-      addAlert('Similarity checks suggests this media has been modified.', 'warning');
+      addAlert(
+        'The perceptual similarity check indicates this image may differ visually '
+          + 'from the image associated with the recovered Content Credentials.',
+        'warning',
+      );
     }
 
     if (recoveredManifest) {
-      recoveredManifest.alerts = cloneManifestSource(alertEntries);
-      recoveredManifest.alert = alertEntries.length > 0 ? alertEntries[alertEntries.length - 1] : null;
+      recoveredManifest.alerts = getManifestAlerts(recoveredManifest);
+      recoveredManifest.alert = recoveredManifest.alerts[recoveredManifest.alerts.length - 1] || null;
     }
 
     manifest = embeddedManifest || recoveredManifest;
@@ -293,7 +296,11 @@ const displayManifest = (
       `indicator-${c2paId}`,
     );
 
-    if (!manifest.error) {
+    const recoveredHashOnly = !embeddedManifest && manifest.error === 'otgp'
+      && Array.isArray(manifest.validationStatus)
+      && manifest.validationStatus.length === 1
+      && manifest.validationStatus[0]?.code === 'assertion.dataHash.mismatch';
+    if (!manifest.error || recoveredHashOnly) {
       // ok
       caiIndicator.variant = 'info-light';
     } else if (manifest.error) {
@@ -411,6 +418,7 @@ export const getC2PAManifest = async (
       retrievedManifest,
       rawRetrievedManifestStore,
       availableWatermarks,
+      watermarkType,
       hammingDistance,
       error: lookupError,
     } = await chrome.runtime.sendMessage(event);
@@ -422,12 +430,15 @@ export const getC2PAManifest = async (
     const hasAnyManifest = Boolean(manifest || retrievedManifest);
 
     if (!hasAnyManifest) {
-      markAsComplete(true, lookupError ? lookupFailedMessage : noCredentialsMessage);
+      markAsComplete(
+        lookupError ? 'error' : 'neutral',
+        lookupError ? lookupFailedMessage : noCredentialsMessage,
+      );
       return;
     }
 
     markAsComplete(
-      Boolean(lookupError),
+      lookupError ? 'error' : 'success',
       lookupError
         ? 'Content Credentials found, but the check could not be completed'
         : 'Content Credentials found',
@@ -439,6 +450,7 @@ export const getC2PAManifest = async (
       rawManifestStore,
       rawRetrievedManifestStore,
       availableWatermarks,
+      watermarkType,
       hammingDistance,
       imgId,
       viewMoreUrl,
@@ -446,7 +458,7 @@ export const getC2PAManifest = async (
     );
   } catch (error) {
     Logger.error('Content Credentials lookup failed', { imgId, error: error.message });
-    markAsComplete(true, lookupFailedMessage);
+    markAsComplete('error', lookupFailedMessage);
   }
 };
 

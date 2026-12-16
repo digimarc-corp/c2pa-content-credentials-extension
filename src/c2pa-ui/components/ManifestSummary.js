@@ -7,7 +7,6 @@ import {
   formatDate,
   formatValidationStatus,
   truncateText,
-  getProducerName,
   safeStringify,
 } from '../utils/formatting.js';
 
@@ -105,14 +104,19 @@ export class C2paManifestSummary extends HTMLElement {
     const statusClass = status;
     const isInterimTrust = manifest?.trustSource === 'interim';
     const isOfficialTrust = manifest?.trustSource === 'official';
-    const producer = getProducerName(manifest);
-    const trustedTimestamp = manifest.signature?.isoDateString || null;
+    const authorValue = typeof manifest.producer === 'string'
+      ? manifest.producer
+      : manifest.producer?.name;
+    const author = typeof authorValue === 'string' ? authorValue.trim() : '';
+    const signerValue = manifest.signature?.issuer;
+    const signer = typeof signerValue === 'string' ? signerValue.trim() : '';
+    const signatureTimestamp = manifest.signature?.isoDateString || null;
     const assertedTimestamp = manifest.claimGenerator?.time
       || manifest.claim_generator?.time
       || manifest.signature_time
       || null;
-    const timestamp = trustedTimestamp || assertedTimestamp;
-    const isTrusted = !!trustedTimestamp;
+    const timestamp = signatureTimestamp || assertedTimestamp;
+    const isTrusted = Boolean(signatureTimestamp && manifest.signature?.timestampTrusted === true);
     const title = manifest.title || 'Content Credentials';
     const format = manifest.format || null;
     const generator = manifest.claimGenerator?.product
@@ -140,17 +144,31 @@ export class C2paManifestSummary extends HTMLElement {
         ` : ''}
 
         <div class="row">
-          <div class="row-label">Status</div>
+          <div class="row-label">Validation</div>
           <div class="row-value status-row">
             <span class="status ${statusClass}">${formatValidationStatus(status)}</span>
           </div>
         </div>
 
-        ${producer ? `
+        ${this._manifestSource === 'recovered' && manifest.recoveryApi ? `
+          <div class="row">
+            <div class="row-label">Recovery API</div>
+            <div class="row-value">${this.escapeHtml(manifest.recoveryApi)}</div>
+          </div>
+        ` : ''}
+
+        ${author ? `
+          <div class="row">
+            <div class="row-label">Author</div>
+            <div class="row-value">${this.escapeHtml(truncateText(author))}</div>
+          </div>
+        ` : ''}
+
+        ${signer ? `
           <div class="row">
             <div class="row-label">Signed by</div>
             <div class="row-value status-row">
-              <span>${this.escapeHtml(truncateText(producer))}</span>
+              <span>${this.escapeHtml(truncateText(signer))}</span>
               ${isInterimTrust ? '<span class="status-source-label interim">Interim</span>' : ''}
               ${isOfficialTrust ? '<span class="status-source-label official">Official</span>' : ''}
             </div>
@@ -159,16 +177,16 @@ export class C2paManifestSummary extends HTMLElement {
 
         ${timestamp ? `
           <div class="row">
-            <div class="row-label">${isTrusted ? 'Trusted time' : 'Signing time'}</div>
+            <div class="row-label">${isTrusted ? 'Trusted timestamp' : 'Timestamp'}</div>
             <div class="row-value">
               ${formatDate(timestamp)}
-              ${isTrusted ? '' : '<div class="field-note">Time reported by the signer; not independently verified.</div>'}
+              ${isTrusted ? '' : '<div class="field-note">Timestamp trust has not been confirmed.</div>'}
             </div>
           </div>
         ` : `
           <div class="row">
-            <div class="row-label">Signing time</div>
-            <div class="row-value"><span class="field-note warning">No trusted timestamp</span></div>
+            <div class="row-label">Timestamp</div>
+            <div class="row-value"><span class="field-note warning">No timestamp available</span></div>
           </div>
         `}
 
@@ -207,32 +225,39 @@ export class C2paManifestSummary extends HTMLElement {
     }
 
     const isRecoveredSource = this._manifestSource === 'recovered';
-    const hasOnlyHashMismatch = manifest.validationStatus.length === 1
-      && manifest.validationStatus[0]?.code === 'assertion.dataHash.mismatch';
-
     const validationValueClass = status === 'invalid' ? 'row-value error-message' : 'row-value';
     const validationCodeMessages = {
-      'assertion.dataHash.mismatch': 'This image no longer matches its embedded Content Credentials.',
+      'assertion.dataHash.mismatch': isRecoveredSource
+        ? 'The recovered credentials have not been cryptographically checked against this image.'
+        : 'This image no longer matches its embedded Content Credentials.',
+      'claimSignature.mismatch': 'The Content Credentials signature could not be verified.',
+      'claimSignature.missing': 'The Content Credentials signature is missing.',
+      'signingCredential.untrusted': "The signer's credential could not be established as trusted.",
     };
-
-    const validationItems = manifest.validationStatus
+    const messages = [...new Set(manifest.validationStatus
+      .map((item) => (Object.hasOwn(validationCodeMessages, item?.code)
+        ? validationCodeMessages[item.code]
+        : 'A validation check reported an issue. Review the technical details.')))];
+    const validationMessages = messages
+      .map((message) => `<div class="validation-message">${this.escapeHtml(message)}</div>`)
+      .join('');
+    const validationCodes = manifest.validationStatus
       .map((item) => {
-        const code = item.code || item.explanation || item.url || 'Validation issue reported';
-        const friendly = !isRecoveredSource && validationCodeMessages[item.code];
-        return friendly
-          ? `<div>${this.escapeHtml(code)}<div class="field-note">${this.escapeHtml(friendly)}</div></div>`
-          : `<div>${this.escapeHtml(code)}</div>`;
+        const code = item?.code || item?.explanation || item?.url || 'Validation issue reported';
+        return `<div>${this.escapeHtml(code)}</div>`;
       })
       .join('');
 
-    const softBindingNote = (isRecoveredSource && hasOnlyHashMismatch)
-      ? `<div class="field-note">${this.escapeHtml('A hash validation error is expected for soft-binding recovered manifests')}</div>`
-      : '';
-
     return `
       <div class="row">
-        <div class="row-label">Validation</div>
-        <div class="${validationValueClass}">${validationItems}${softBindingNote}</div>
+        <div class="row-label">Validation details</div>
+        <div class="${validationValueClass}">
+          ${validationMessages}
+          <details class="validation-technical-details">
+            <summary>Technical validation details</summary>
+            ${validationCodes}
+          </details>
+        </div>
       </div>
     `;
   }
@@ -553,9 +578,14 @@ export class C2paManifestSummary extends HTMLElement {
     const manifest = this.getCurrentManifest();
     if (!manifest) return 'unknown';
 
-    // Check for OTGP recovery FIRST (soft-binding with only dataHash mismatch)
-    // Only applies when viewing the recovered source — embedded manifests with a hash mismatch are invalid, not recovered
-    if (manifest.error === 'otgp' && this._manifestSource === 'recovered') return 'recovered';
+    if (this._manifestSource === 'recovered' && Array.isArray(manifest.validationStatus)) {
+      const failures = manifest.validationStatus;
+      const hasHashMismatch = failures.some((item) => item?.code === 'assertion.dataHash.mismatch');
+      if (hasHashMismatch && failures.length === 1 && (!manifest.error || manifest.error === 'otgp')) {
+        return 'binding-unverified';
+      }
+      if (hasHashMismatch && failures.length > 1) return 'invalid';
+    }
 
     // Use spec-defined validationState if present
     const rawValidationState = manifest.validationState || manifest.validation_state;
