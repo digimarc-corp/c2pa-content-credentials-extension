@@ -585,8 +585,13 @@ test('recovered views separate validation from the recovery API', async ({ page 
     .toContain('claimSignature.mismatch');
   expect(results[4].recovered.rows.find((row) => row.label === 'Validation details').value)
     .toContain('have not been cryptographically checked against this image');
+  const recoveredOnlyMessage = 'No Content Credentials are embedded in this media. '
+    + 'Content Credentials were recovered using a digital watermark. Select Recovered above to view them.';
+  expect(results[5].embedded.rows.find((row) => !row.label).value).toBe(recoveredOnlyMessage);
   expect(results[5].recovered.status).toBe('Image binding not verified');
+  expect(results[5].recovered.rows.map((row) => row.value)).not.toContain(recoveredOnlyMessage);
   expect(results[5].indicatorVariant).toBe('info-light');
+  expect(results[6].embedded.rows.find((row) => !row.label).value).toBe(recoveredOnlyMessage);
   expect(results[6].recovered.status).toBe('Invalid');
   expect(results[6].indicatorVariant).toBe('error');
   expect(results[7].recovered.status).toBe('Invalid');

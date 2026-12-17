@@ -93,7 +93,9 @@ export class C2paManifestSummary extends HTMLElement {
           </div>
           <div class="row empty-state-row">
             <div class="row-value info-message">
-              <div class="info-message-item">No content credentials embedded in this media</div>
+              <div class="info-message-item">No Content Credentials are embedded in this media.${this._recoveredManifestData
+    ? ' Content Credentials were recovered using a digital watermark. Select Recovered above to view them.'
+    : ''}</div>
             </div>
           </div>
         </div>
